@@ -20,6 +20,7 @@ const SHOTS = {
 };
 // Điện thoại: góc cúi (độ) cho phép ở mỗi kiểu nhìn; khoảng cách tự tính để bàn cờ lấp kín chỗ trống giữa các nút.
 const TILT = { lean: [36, 56], sit: [28, 36], top: [78, 82] };
+const LEAN_TALL = [50, 62]; // cầm dọc: nhìn từ cao xuống để hai hàng quân không che nhau
 const EDGE = [-4.75, 4.75].flatMap((x) => [[x, -0.4, 4.75], [x, 0, 4.75], [x, 0, -4.75], [x * 0.85, 1.2, -3.5]]).map((p) => new THREE.Vector3(...p));
 const CYCLE = ['auto', 'lean', 'sit', 'top'];
 
@@ -48,11 +49,12 @@ export class View {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.phone = matchMedia('(pointer: coarse)').matches;
-    this.quality = this.phone ? 0.8 : 1;
+    this.quality = 1;
+    this.floor = this.phone ? 0.7 : 0.5; // thấp hơn nữa thì quân cờ vỡ hạt
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b0913);
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.5, 70);
-    this.post = new Post(this.renderer);
+    this.post = new Post(this.renderer, this.phone);
     this.fx = new Fx(this.scene);
     this.time = 0;
     this.view = 'auto';
@@ -290,7 +292,7 @@ export class View {
     const ratio = Math.min(devicePixelRatio, 2) * this.quality;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(innerWidth, innerHeight, false);
-    this.post.setSize(Math.max(2, Math.floor(innerWidth * ratio)), Math.max(2, Math.floor(innerHeight * ratio)), !this.phone);
+    this.post.setSize(Math.max(2, Math.floor(innerWidth * ratio)), Math.max(2, Math.floor(innerHeight * ratio)));
     this.camera.aspect = innerWidth / innerHeight;
     // Màn hình hẹp thì lùi máy quay ra để luôn thấy trọn bàn cờ.
     this.far = Math.max(1, 1.36 / this.camera.aspect);
@@ -298,18 +300,18 @@ export class View {
     this.fits = null;
     if (document.body.classList.contains('touch')) {
       this.far = 1;
-      this.fits = Object.fromEntries(Object.keys(TILT).map((k) => [k, this.fit(...TILT[k])]));
+      this.fits = Object.fromEntries(Object.keys(TILT).map((k) => [k, this.fit(...(k === 'lean' && this.camera.aspect < 1 ? LEAN_TALL : TILT[k]), k === 'sit')]));
     }
   }
 
-  // Chỗ trống trên màn hình cảm ứng, tính bằng px: [trái, trên, phải, dưới]. Khớp với vị trí nút trong style.css.
-  room4board() {
+  // Chỗ trống trên màn hình cảm ứng, tính bằng px: [trái, trên, phải, dưới]; face: chừa chỗ cho mặt đối thủ. Khớp với vị trí nút trong style.css.
+  room4board(face) {
     const [w, h] = [innerWidth, innerHeight];
-    return w > h ? [242, 128, w - 92, h - 4] : [4, 244, w - 4, h - Math.min(240, h * 0.27) - 22];
+    return w > h ? [242, 128, w - 92, h - 4] : [4, face ? 244 : 178, w - 4, h - Math.min(240, h * 0.27) - 22];
   }
   // Tìm góc cúi và khoảng cách cho bàn cờ to nhất mà vẫn nằm trọn trong chỗ trống.
-  fit(low, high) {
-    const [x0, y0, x1, y1] = this.room4board();
+  fit(low, high, face) {
+    const [x0, y0, x1, y1] = this.room4board(face);
     const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
     let best = null;
     const see = (deg, d) => {
@@ -342,8 +344,14 @@ export class View {
     this.since = (this.since ?? 0) + dt;
     if (this.since < 2.5 || document.hidden) return;
     const q = this.quality;
-    if (this.slow > 0.0205) this.quality = Math.max(0.5, q * 0.85);
-    else if (this.slow < 0.0175 && q < (this.phone ? 0.8 : 1)) this.quality = Math.min(1, q * 1.08);
+    if (this.drop) {
+      // Hạ nét rồi mà không nhanh lên thì không phải tại độ nét (máy khoá 30 hình/giây chẳng hạn): trả lại, thôi không hạ nữa.
+      if (this.slow > this.drop.slow * 0.93) { this.quality = this.drop.q; this.floor = this.quality; }
+      this.drop = null;
+    } else if (this.slow > 0.0205 && q > this.floor) {
+      this.drop = { q, slow: this.slow };
+      this.quality = Math.max(this.floor, q * 0.85);
+    } else if (this.slow < 0.0175 && q < 1) this.quality = Math.min(1, q * 1.08);
     if (q !== this.quality) this.resize();
     this.since = 0;
   }

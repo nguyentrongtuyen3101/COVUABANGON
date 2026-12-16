@@ -1,4 +1,6 @@
-# Cờ vua ba ngón
+# Kingfall
+
+*Ngai vàng không chứa kẻ run tay.*
 
 Cờ vua 2 người online, tự cầm quân bằng ba ngón tay. Quân được giữ bằng ma sát, đổ là phải đặt lại.
 Đi xong phải bấm đồng hồ thì mới hết lượt; chưa bấm thì giờ của mình vẫn chạy, hết giờ là thua.

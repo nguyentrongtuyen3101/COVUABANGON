@@ -52,6 +52,6 @@ const server = createServer((req, res) => {
 });
 attachRooms(server, lan);
 server.listen(PORT, () => {
-  console.log(`\n  Cờ vua ba ngón\n  Máy này:   http://localhost:${PORT}`);
+  console.log(`\n  Kingfall\n  Máy này:   http://localhost:${PORT}`);
   lan.forEach((u) => console.log(`  Cùng mạng: ${u}`));
 });

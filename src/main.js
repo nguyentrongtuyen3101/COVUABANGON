@@ -363,8 +363,8 @@ function drawTalk() {
   if (voice.on) $('mic').style.setProperty('--v', voice.mine.toFixed(2)); else $('mic').style.removeProperty('--v');
   const el = $('bubble');
   if (!el.classList.contains('on') || !p?.headAt) return;
-  if (isTouch() && innerHeight > innerWidth) { // màn hình dọc: đặt phía trên đầu, dưới hàng nút
-    el.style.translate = `12px ${($('tools').getBoundingClientRect().bottom + 10).toFixed(0)}px`;
+  if (isTouch() && innerHeight > innerWidth) { // màn hình dọc: bên trái đầu đối thủ, dưới hàng nút
+    el.style.translate = `10px ${($('corner').getBoundingClientRect().bottom + 8).toFixed(0)}px`;
     return;
   }
   spot.copy(p.headAt).project(view.camera);
@@ -544,7 +544,7 @@ function drawHud(t) {
     const mine = id === 'me';
     const run = clock.run === c && !over;
     el.className = `side ${c}${run ? ' on' : ''}${left < HURRY && !over ? ' low' : ''}`;
-    const does = over ? '' : !clock.run ? 'Đang chờ kết nối' : hold === c ? (mine || mode === 'solo' ? 'Đã đi, chưa bấm đồng hồ' : 'Chưa bấm đồng hồ')
+    const does = over ? '' : !clock.run ? 'Đang chờ kết nối' : hold === c ? (isTouch() ? 'Chưa bấm giờ' : mine || mode === 'solo' ? 'Đã đi, chưa bấm đồng hồ' : 'Chưa bấm đồng hồ')
       : active === c ? (mine || mode === 'solo' ? 'Tới lượt' : 'Đang nghĩ') : 'Chờ';
     const gone = !mine && mode === 'online' && !foe.here;
     const text = [mode === 'solo' ? NAME[c] : mine ? 'Bạn' : 'Đối thủ', gone ? 'Mất kết nối, giờ vẫn chạy' : does, showTime(left)];

@@ -18,6 +18,9 @@ const SHOTS = {
   sit: { pos: [0, 7.5, 10.4], look: [0, 1.25, -1.6], fov: 51 },
   top: { pos: [0, 13.6, 1.4], look: [0, 0, 0], fov: 40 },
 };
+// Điện thoại: góc cúi (độ) cho phép ở mỗi kiểu nhìn; khoảng cách tự tính để bàn cờ lấp kín chỗ trống giữa các nút.
+const TILT = { lean: [36, 56], sit: [28, 36], top: [78, 82] };
+const EDGE = [-4.75, 4.75].flatMap((x) => [[x, -0.4, 4.75], [x, 0, 4.75], [x, 0, -4.75], [x * 0.85, 1.2, -3.5]]).map((p) => new THREE.Vector3(...p));
 const CYCLE = ['auto', 'lean', 'sit', 'top'];
 
 // Biên dạng tiện gỗ [bán kính, cao]; khớp với khối va chạm trong config.js.
@@ -292,8 +295,45 @@ export class View {
     // Màn hình hẹp thì lùi máy quay ra để luôn thấy trọn bàn cờ.
     this.far = Math.max(1, 1.36 / this.camera.aspect);
     // Điện thoại nằm ngang: dịch bàn cờ sang phải để nút ngón tay không che quân ở góc.
-    const shift = document.body.classList.contains('touch') && innerWidth > innerHeight ? Math.min(52, innerWidth * 0.06) : 0;
-    this.camera.setViewOffset(innerWidth, innerHeight, -shift, 0, innerWidth, innerHeight);
+    this.fits = null;
+    if (document.body.classList.contains('touch')) {
+      this.far = 1;
+      this.fits = Object.fromEntries(Object.keys(TILT).map((k) => [k, this.fit(...TILT[k])]));
+    }
+  }
+
+  // Chỗ trống trên màn hình cảm ứng, tính bằng px: [trái, trên, phải, dưới]. Khớp với vị trí nút trong style.css.
+  room4board() {
+    const [w, h] = [innerWidth, innerHeight];
+    return w > h ? [242, 128, w - 92, h - 4] : [4, 244, w - 4, h - Math.min(240, h * 0.27) - 22];
+  }
+  // Tìm góc cúi và khoảng cách cho bàn cờ to nhất mà vẫn nằm trọn trong chỗ trống.
+  fit(low, high) {
+    const [x0, y0, x1, y1] = this.room4board();
+    const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
+    let best = null;
+    const see = (deg, d) => {
+      const a = THREE.MathUtils.degToRad(deg);
+      cam.position.set(0, Math.sin(a) * d, Math.cos(a) * d);
+      cam.lookAt(0, 0, 0);
+      cam.updateMatrixWorld();
+      const p = EDGE.map((v) => v.clone().project(cam));
+      const xs = p.map((v) => (v.x + 1) / 2 * innerWidth);
+      const ys = p.map((v) => (1 - v.y) / 2 * innerHeight);
+      return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+    };
+    for (let deg = low; deg <= high; deg += 2) {
+      let [near, away] = [9, 80];
+      for (let i = 0; i < 24; i++) {
+        const d = (near + away) / 2;
+        const q = see(deg, d);
+        if (q.r - q.l > x1 - x0 || q.b - q.t > y1 - y0) near = d; else away = d;
+      }
+      const q = see(deg, away);
+      const area = (q.r - q.l) * (q.b - q.t);
+      if (!best || area > best.area) best = { area, pos: cam.position.toArray(), look: [0, 0, 0], fov: cam.fov, off: [(x0 + x1 - q.l - q.r) / 2, y1 - q.b] }; // sát đáy, chừa phía trên cho mặt đối thủ
+    }
+    return best;
   }
 
   // Máy yếu thì tự giảm độ nét cho mượt, máy rảnh thì tăng lại một phần.
@@ -314,6 +354,7 @@ export class View {
     let look;
     let fov;
     let k = 3.2;
+    let off = [0, 0];
     if (this.lobby) {
       const a = 0.95 + Math.sin(this.time * 0.07) * 0.5;
       pos = new V(Math.sin(a) * 17, 5.4 + Math.sin(this.time * 0.11) * 0.8, Math.cos(a) * 15);
@@ -323,10 +364,12 @@ export class View {
       if (this.camera.aspect > 1.3) look.addScaledVector(new V(Math.cos(a), 0, -Math.sin(a)), -2.2);
       k = 1.6;
     } else {
-      const name = over ? 'sit' : this.view === 'auto' ? (mine || this.camera.aspect < 1 ? 'lean' : 'sit') : this.view;
-      const s = SHOTS[name];
-      const dx = target.x * 0.1;
-      const dz = target.z * 0.1;
+      const name = over ? 'sit' : this.view === 'auto' ? (mine || (!this.fits && this.camera.aspect < 1) ? 'lean' : 'sit') : this.view;
+      const s = this.fits?.[name] ?? SHOTS[name];
+      // Bàn cờ đã kín màn hình thì máy quay đứng gần yên, chỉ lia theo khi tay với ra đồng hồ bên cạnh.
+      const dx = this.fits ? target.x * 0.04 + Math.sign(target.x) * Math.max(0, Math.abs(target.x) - 4.6) * 0.9 : target.x * 0.1;
+      const dz = this.fits ? 0 : target.z * 0.1;
+      off = s.off ?? off;
       pos = new V(s.pos[0] * this.side + dx, s.pos[1], s.pos[2] * this.side + dz);
       look = new V(s.look[0] + dx, s.look[1], s.look[2] * this.side + dz);
       if (over) { pos.x += Math.sin(this.time * 0.35) * 2.2; pos.y -= 0.6; }
@@ -338,6 +381,8 @@ export class View {
     e.pos.lerp(pos, a);
     e.look.lerp(look, a);
     e.fov += (fov - e.fov) * a;
+    e.off = (e.off ?? off).map((v, i) => v + (off[i] - v) * a);
+    this.camera.setViewOffset(innerWidth, innerHeight, -e.off[0], -e.off[1], innerWidth, innerHeight);
     this.shake *= Math.exp(-dt * 6);
     const q = Math.floor(this.time * 24) * 12.9; // rung theo nhịp khung phim
     const sh = (n) => Math.sin(q * n) * this.shake * 0.16;

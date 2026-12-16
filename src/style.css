@@ -191,16 +191,16 @@ dd { margin: 0; }
 @media (orientation: portrait) {
   .touch #hud { gap: 18px; }
   .touch .key { width: 76px; }
-  .touch #tools { flex-direction: row; flex-wrap: wrap; right: 120px; top: calc(var(--t) + 78px); }
-  .touch #corner { top: calc(var(--t) + 78px); display: grid; grid-template-columns: auto auto; justify-content: end; }
-  .touch #corner :is(#talk, #mic) { grid-column: 1 / -1; justify-self: end; }
-  .touch #corner #audio { order: 1; }
-  .touch #corner #resign { order: 2; }
-  .touch #corner #audio:has(~ #resign[hidden]) { grid-column: 1 / -1; justify-self: end; }
-  .touch #note { top: calc(var(--t) + 236px); max-width: calc(100vw - 32px); }
-  .touch #lift { height: 240px; }
-  .touch #mine { bottom: calc(var(--b) + 100px); }
-  .touch #bubble::after { left: 60%; top: calc(100% - 4px); border: 10px solid transparent; border-top-color: var(--paper); }
-  .touch #press { left: 50%; bottom: calc(var(--b) + 262px); }
+  .touch :is(#tools button, #resign, #corner button) { padding: 2px 10px; font-size: 15px; }
+  .touch #tools { flex-direction: row; right: var(--r); top: calc(var(--t) + 70px); }
+  .touch #corner { top: calc(var(--t) + 118px); left: var(--l); gap: 6px; }
+  .touch #corner svg { margin-right: 5px; }
+  .touch #corner #resign { margin-left: auto; }
+  .touch #note { top: calc(var(--t) + 168px); max-width: calc(100vw - 32px); }
+  .touch #lift { height: min(240px, 27vh); }
+  .touch #mine { bottom: calc(var(--b) + 164px); }
+  .touch #bubble { max-width: 40vw; font-size: 16px; }
+  .touch #bubble::after { left: auto; right: -15px; border: 10px solid transparent; border-left-color: var(--paper); border-right-width: 6px; }
+  .touch #press { left: calc((100% - 90px) / 2); bottom: calc(var(--b) + 90px); }
 }
 @media (prefers-reduced-motion: reduce) { #press, .on .bar u, .low.on time { animation: none; } }

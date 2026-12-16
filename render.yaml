@@ -1,0 +1,12 @@
+# Cấu hình Render: New > Blueprint > chọn repo này.
+services:
+  - type: web
+    name: co-vua-ba-ngon
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
+    # Cập nhật bản mới là mất các ván đang chơi, nên chỉ cập nhật khi tự bấm Deploy.
+    autoDeployTrigger: 'off'

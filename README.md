@@ -13,6 +13,9 @@ Chơi qua Internet: mở đường hầm tới cổng trên, ví dụ `cloudflar
 vào link nó đưa rồi mới tạo phòng. Cần `--config /dev/null` nếu máy đã có sẵn cấu hình cloudflared khác,
 không thì lệnh dùng nhầm cấu hình đó và trả về 404.
 
+Đưa lên mạng: `render.yaml` là cấu hình sẵn cho [Render](https://render.com) (New > Blueprint). Các ván nằm trong RAM của một tiến trình
+duy nhất, nên máy chủ khởi động lại là mất ván đang chơi, và không chia ra nhiều máy được.
+
 Nhắn tin bằng phím T, bật mic bằng phím V hoặc nút trên màn hình. Trình duyệt chỉ cho dùng mic trên `https` hoặc `localhost`,
 nên máy vào bằng địa chỉ `http://192.168…` thì nghe và nhắn được nhưng không nói được; mở qua link cloudflared là nói được.
 
@@ -21,7 +24,7 @@ nên máy vào bằng địa chỉ `http://192.168…` thì nghe và nhắn đư
 | File | Việc |
 |---|---|
 | `server/rooms.js` | Phòng, lượt đi, luật, giữ đồng hồ, nối lại khi rớt mạng. Ván cờ chỉ nằm trong RAM |
-| `server/index.js` | Phục vụ trang web và WebSocket `/ws` |
+| `server/index.js`, `server/pack.js` | Phục vụ trang web và WebSocket `/ws`; nén sẵn file lúc build |
 | `src/clock.js` | Đồng hồ cờ và các mức thời gian, dùng chung cho máy chủ và chế độ tập |
 | `src/game.js` | Thế cờ (chess.js) và quân gỗ nào đang ở ô nào |
 | `src/sim.js`, `src/hand.js` | Vật lý quân cờ, bàn tay và nút đồng hồ, chạy được trong Node |

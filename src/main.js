@@ -373,9 +373,13 @@ function drawTalk() {
 }
 
 const sent = new Map();
+let beat = 0;
 const round = (v) => Math.round(v * 1000) / 1000;
 setInterval(() => {
   if (mode !== 'online' || !foe.here) return;
+  // Đang ngồi chờ thì tay gần như đứng yên, gửi thưa đi ba lần cho đỡ tốn mạng.
+  const busy = !over && (hold ?? game.turn) === color;
+  if (beat++ % 3 && !busy) return;
   const p = [];
   if (myTurn()) {
     for (const q of sim.pieces) {

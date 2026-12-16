@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "build": "vite build --logLevel warn && node server/pack.js",
     "start": "vite build --logLevel warn && node server/index.js",
     "test": "node test/server.mjs && node test/bot.mjs"
   },

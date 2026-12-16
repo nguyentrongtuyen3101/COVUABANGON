@@ -1,7 +1,7 @@
 # Cấu hình Render: New > Blueprint > chọn repo này.
 services:
   - type: web
-    name: co-vua-ba-ngon
+    name: kingfall
     runtime: node
     plan: free
     region: singapore

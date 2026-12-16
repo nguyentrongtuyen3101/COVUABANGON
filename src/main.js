@@ -220,6 +220,13 @@ function sync(m) {
   clock = Clock.from(m.clock, now());
   hold = m.hold;
 }
+// Đếm ngược tới lúc phòng chờ tự hủy.
+let waitEnds = 0;
+function waitTick() {
+  const s = Math.max(0, Math.ceil((waitEnds - performance.now()) / 1000));
+  $('waitLeft').textContent = `Phòng tự hủy sau ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} nếu ván chưa bắt đầu.`;
+}
+setInterval(() => { if (!$('wait').hidden) waitTick(); }, 500);
 const net = new Net((m) => {
   if (m.t === 'error') { leave(); $('error').textContent = m.text; }
   if (m.t === 'room') {
@@ -236,6 +243,12 @@ const net = new Net((m) => {
     $('link').value = `${local && m.lan[0] ? m.lan[0] : location.origin}/#${m.room}`;
     $('lanNote').textContent = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|localhost)/.test(new URL($('link').value).hostname)
       ? 'Link này dùng được khi hai máy chung một mạng Wi-Fi hoặc LAN.' : '';
+    waitEnds = performance.now() + (m.wait ?? 0);
+    $('waitName').textContent = m.host ? 'Chờ đối thủ' : 'Chờ chủ phòng';
+    $('waitHost').hidden = $('share').hidden = $('lanNote').hidden = !m.host;
+    $('waitGuest').hidden = m.host;
+    $('cancel').textContent = m.host ? 'Hủy phòng' : 'Rời phòng';
+    waitTick();
     show(m.met ? null : 'wait');
     if (m.over) finish(m.over);
     if (voice.on) net.send({ t: 'mic', on: true }); // nối lại thì báo lại cho máy chủ
@@ -456,6 +469,7 @@ $('again').onclick = () => {
   $('again').disabled = true;
 };
 $('leave').onclick = leave;
+$('cancel').onclick = () => { net.send({ t: 'leave' }); leave(); };
 $('press').onclick = () => { slap(); if (!isTouch()) grab(); };
 
 // --- Điều khiển tay ---

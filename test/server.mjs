@@ -46,6 +46,77 @@ ok('người thứ ba bị từ chối', (await c.get('error')).text.includes('�
 c.send({ t: 'join', room: 'XXXXXX' });
 ok('mã phòng sai bị từ chối', (await c.get('error')).text.includes('Không có'));
 
+// Chủ phòng chuyển sang ứng dụng khác để gửi link: điện thoại ngắt kết nối, bạn vào đúng lúc đó.
+let stolen = 0;
+for (let i = 0; i < 12; i++) {
+  const h = await client();
+  h.send({ t: 'create', time: 'nhanh' });
+  const rh = await h.get('room');
+  h.ws.close();
+  while (rooms.get(rh.room).seats[rh.color].ws) await new Promise((r) => setTimeout(r, 2));
+  const g = await client();
+  g.send({ t: 'join', room: rh.room });
+  const rg = await g.get('room');
+  const h2 = await client();
+  h2.send({ t: 'join', room: rh.room, token: rh.token });
+  const back = await h2.get('room');
+  if (rg.color === rh.color || rg.token === rh.token || !back.ready || !rooms.get(rh.room).met) stolen++;
+  g.ws.close(); h2.ws.close();
+}
+ok(`chủ phòng tạm rời máy thì ghế vẫn được giữ (${stolen}/12 lần bị chiếm)`, stolen === 0);
+
+{
+  const h = await client();
+  h.send({ t: 'create', time: 'nhanh' });
+  const rh = await h.get('room');
+  ok('phòng chờ báo còn bao lâu thì tự hủy', rh.host && rh.wait > 590e3 && rh.wait <= 600e3);
+  h.ws.close();
+  while (rooms.get(rh.room).seats[rh.color].ws) await new Promise((r) => setTimeout(r, 2));
+  const g = await client();
+  g.send({ t: 'join', room: rh.room });
+  const rg = await g.get('room');
+  ok('khách vào lúc chủ phòng vắng thì ngồi chờ', !rg.host && !rg.met && !rg.ready);
+  g.send({ t: 'leave' });
+  g.send({ t: 'join', room: rh.room });
+  ok('khách rời phòng chờ rồi vào lại được', (await g.get('room')).color === rg.color);
+  const h2 = await client();
+  h2.send({ t: 'join', room: rh.room, token: rh.token });
+  await h2.get('room');
+  h2.send({ t: 'leave' });
+  await new Promise((r) => setTimeout(r, 40));
+  ok('đã vào trận thì không hủy phòng được', rooms.has(rh.room));
+  h2.ws.close(); g.ws.close();
+
+  const h3 = await client();
+  h3.send({ t: 'create', time: 'nhanh' });
+  const r3 = await h3.get('room');
+  h3.send({ t: 'leave' });
+  h3.send({ t: 'create', time: 'nhanh' });
+  const r4 = await h3.get('room');
+  ok('chủ phòng hủy được và tạo phòng khác ngay', !rooms.has(r3.room) && rooms.has(r4.room));
+  h3.ws.close();
+
+  const s2 = createServer();
+  const quick = attachRooms(s2, [], 150);
+  await new Promise((r) => s2.listen(0, r));
+  const open = async (msg) => {
+    const ws = new WebSocket(`ws://localhost:${s2.address().port}/ws`), got = [];
+    ws.on('message', (m) => got.push(JSON.parse(m)));
+    await new Promise((r) => ws.on('open', r));
+    ws.send(JSON.stringify(msg));
+    while (!got.length) await new Promise((r) => setTimeout(r, 5));
+    return { ws, got };
+  };
+  const lone = await open({ t: 'create' });
+  const pair = await open({ t: 'create' });
+  const mate = await open({ t: 'join', room: pair.got[0].room });
+  await new Promise((r) => setTimeout(r, 300));
+  ok('không ai vào thì phòng tự hủy và báo cho chủ phòng', !quick.rooms.has(lone.got[0].room) && lone.got.at(-1).text?.includes('tự hủy'));
+  ok('đủ hai người thì phòng không tự hủy', quick.rooms.has(pair.got[0].room));
+  [lone, pair, mate].forEach((x) => x.ws.terminate());
+  s2.close();
+}
+
 let [w, k] = ra.color === 'w' ? [a, b] : [b, a];
 k.send({ t: 'move', from: 'e7', to: 'e5' });
 ok('chưa tới lượt thì không đi được', (await k.get('room')).history.length === 0);

@@ -6,6 +6,7 @@ import { Clock, COUNTDOWN } from '../src/clock.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bỏ I, O, 0, 1 cho khỏi đọc nhầm
 const IDLE = 60 * 60 * 1000; // phòng không còn ai sau 1 giờ thì xoá
+const WAIT = 10 * 60 * 1000; // tạo phòng mà chừng này chưa đủ hai người thì tự hủy
 const MAX_ROOMS = 500;
 const CHAT_MAX = 200; // ký tự mỗi tin
 const VOICE_MAX = 1024; // byte mỗi gói tiếng
@@ -13,7 +14,7 @@ const VOICE_RATE = 60; // gói mỗi giây, bình thường là 25
 const other = (c) => (c === 'w' ? 'b' : 'w');
 
 // Máy chủ là trọng tài: giữ thế cờ, kiểm tra lượt và luật, chuyển tiếp hình ảnh bàn tay.
-export function attachRooms(server, lan = []) {
+export function attachRooms(server, lan = [], wait = WAIT) {
   const rooms = new Map();
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 
@@ -24,7 +25,8 @@ export function attachRooms(server, lan = []) {
     const seat = room.seats[color];
     send(seat.ws, {
       t: 'room', room: room.code, color, token: seat.token, history: room.history,
-      over: room.over, ready: Boolean(room.seats[other(color)].ws), met: room.met, mic: room.seats[other(color)].mic, lan, ...face(room),
+      over: room.over, ready: Boolean(room.seats[other(color)].ws), met: room.met, mic: room.seats[other(color)].mic, lan,
+      host: seat === room.host, wait: room.met ? null : Math.max(0, room.ends - Date.now()), ...face(room),
     });
   }
 
@@ -63,13 +65,26 @@ export function attachRooms(server, lan = []) {
     const seat = room.seats[color];
     if (seat.ws && seat.ws !== ws) { seat.ws.me = null; seat.ws.close(4000, 'replaced'); }
     seat.ws = ws;
+    seat.used = true;
     ws.me = { room, color };
     room.seen = Date.now();
     const first = !room.met;
-    if (room.seats.w.ws && room.seats.b.ws) room.met = true;
+    if (room.seats.w.ws && room.seats.b.ws) { room.met = true; clearTimeout(room.expire); }
     go(room, first ? COUNTDOWN : 0);
     sync(room, color);
     send(room.seats[other(color)].ws, { t: 'peer', on: true, ...face(room) });
+  }
+
+  // Hủy phòng chưa vào trận, báo cho ai còn ngồi trong đó.
+  function drop(room, text) {
+    clearTimeout(room.expire);
+    rooms.delete(room.code);
+    for (const c of ['w', 'b']) {
+      const { ws } = room.seats[c];
+      if (!ws) continue;
+      ws.me = null;
+      send(ws, { t: 'error', text });
+    }
   }
 
   // hold: bên đã đi xong nhưng chưa bấm đồng hồ.
@@ -81,21 +96,39 @@ export function attachRooms(server, lan = []) {
       if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'error', text: 'Máy chủ đang quá đông, thử lại sau.' });
       let code;
       do code = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-      const seat = () => ({ ws: null, token: randomBytes(12).toString('hex'), mic: false });
-      const room = { code, seats: { w: seat(), b: seat() }, met: false, seen: Date.now(), ...fresh(String(m.time)) };
+      const seat = () => ({ ws: null, token: randomBytes(12).toString('hex'), used: false, mic: false });
+      const room = { code, seats: { w: seat(), b: seat() }, met: false, seen: Date.now(), ends: Date.now() + wait, ...fresh(String(m.time)) };
       rooms.set(code, room);
-      sit(ws, room, randomInt(2) ? 'w' : 'b');
+      room.expire = setTimeout(() => drop(room, 'Chờ lâu không ai vào nên phòng đã tự hủy. Tạo phòng mới rồi gửi lại link nhé.'), wait);
+      room.expire.unref?.();
+      const color = randomInt(2) ? 'w' : 'b';
+      room.host = room.seats[color];
+      sit(ws, room, color);
     },
     join(ws, m) {
       if (ws.me) return;
       const room = rooms.get(String(m.room).toUpperCase());
       if (!room) return send(ws, { t: 'error', text: 'Không có phòng này, hoặc phòng đã đóng.' });
-      // Có thẻ cũ thì về đúng ghế cũ; không thì ngồi vào ghế đang trống.
+      // Có thẻ cũ thì về đúng ghế cũ; không thì ngồi vào ghế chưa ai nhận. Chủ phòng hay rời máy
+      // để gửi link nên ghế của họ chỉ nhường sau cùng, kẻo họ quay lại là đá người mới vào ra.
+      const empty = ['w', 'b'].filter((c) => !room.seats[c].ws);
       const color = ['w', 'b'].find((c) => room.seats[c].token === m.token)
-        ?? ['w', 'b'].find((c) => !room.seats[c].ws);
+        ?? empty.find((c) => !room.seats[c].used) ?? empty.find((c) => room.seats[c] !== room.host) ?? empty[0];
       if (!color) return send(ws, { t: 'error', text: 'Phòng đã đủ 2 người.' });
       sit(ws, room, color);
     },
+    // Thoát khi chưa vào trận: chủ phòng thì hủy luôn phòng, khách thì trả lại ghế.
+    leave(ws) {
+      const { room, color } = ws.me ?? {};
+      if (!room || room.met) return;
+      const seat = room.seats[color];
+      ws.me = null;
+      seat.ws = null;
+      if (seat === room.host) return drop(room, 'Chủ phòng đã hủy phòng.');
+      seat.used = false;
+      send(room.host.ws, { t: 'peer', on: false, ...face(room) });
+    },
+    ping(ws) { send(ws, { t: 'pong' }); },
     move(ws, m) {
       const { room, color } = ws.me ?? {};
       if (!room) return;

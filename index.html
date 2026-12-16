@@ -87,10 +87,13 @@
 
 <section id="wait" class="panel" hidden>
   <div class="card">
-    <h2>Chờ đối thủ</h2>
-    <p>Gửi link này cho bạn chơi. Mở link là vào thẳng phòng <b id="room"></b>.</p>
-    <div class="row"><input id="link" readonly aria-label="Link phòng"><button id="copy">Chép</button></div>
+    <h2 id="waitName">Chờ đối thủ</h2>
+    <p id="waitHost">Gửi link này cho bạn chơi. Mở link là vào thẳng phòng <b id="room"></b>.</p>
+    <p id="waitGuest">Chủ phòng đang tạm rời game. Họ quay lại là ván cờ bắt đầu.</p>
+    <div class="row" id="share"><input id="link" readonly aria-label="Link phòng"><button id="copy">Chép</button></div>
     <p id="lanNote" class="dim"></p>
+    <p id="waitLeft"></p>
+    <button id="cancel" class="plain">Hủy phòng</button>
   </div>
 </section>
 

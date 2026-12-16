@@ -5,9 +5,25 @@ export class Net {
     this.onStatus = onStatus;
     this.onVoice = onVoice;
     this.room = null;
+    // Điện thoại vừa quay lại từ ứng dụng khác: kết nối có thể đã chết mà trình duyệt chưa biết.
+    addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+    addEventListener('online', () => this.check());
+  }
+
+  check() {
+    const { ws } = this;
+    if (this.closed || !this.room || ws?.readyState !== 1) return;
+    const { heard } = this;
+    this.send({ t: 'ping' });
+    setTimeout(() => {
+      if (this.closed || this.ws !== ws || this.heard !== heard || ws.readyState !== 1) return;
+      this.open(this.ticket(this.room));
+      ws.close();
+    }, 4000);
   }
 
   open(first) {
+    clearTimeout(this.retry);
     this.closed = false;
     const url = new URL('ws', location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -16,6 +32,8 @@ export class Net {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => { this.onStatus(true); this.send(first); };
     ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
+      this.heard = (this.heard ?? 0) + 1;
       if (typeof e.data !== 'string') return this.onVoice(e.data);
       const m = JSON.parse(e.data);
       if (m.t === 'room') {
@@ -28,7 +46,7 @@ export class Net {
       if (this.closed || this.ws !== ws) return;
       if (e.code === 4000) return this.onMessage({ t: 'error', text: 'Ván này đã được mở ở tab khác.' });
       this.onStatus(false);
-      setTimeout(() => {
+      this.retry = setTimeout(() => {
         if (!this.closed) this.open(this.room ? this.ticket(this.room) : first);
       }, 1500);
     };
@@ -51,6 +69,7 @@ export class Net {
 
   close() {
     this.closed = true;
+    clearTimeout(this.retry);
     this.room = null;
     this.ws?.close();
   }

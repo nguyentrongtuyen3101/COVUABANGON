@@ -5,14 +5,15 @@ const note = (n) => 440 * 2 ** ((n - 69) / 12);
 export class Sound {
   constructor() {
     this.last = 0;
-    this.off = false;
+    this.on = { music: true, fx: true, voice: true };
+    try { Object.assign(this.on, JSON.parse(localStorage.getItem('covua-sound'))); } catch { /* trình duyệt chặn lưu trữ */ }
   }
 
   // Trình duyệt chỉ cho phát tiếng sau khi người chơi bấm gì đó.
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const c = this.ctx = new AudioContext();
-    this.master = new GainNode(c, { gain: this.off ? 0 : 0.9 });
+    this.master = new GainNode(c, { gain: 0.9 });
     const glue = new DynamicsCompressorNode(c, { threshold: -14, ratio: 4, attack: 0.004, release: 0.2 });
     this.master.connect(glue).connect(c.destination);
     // Tiếng vang của căn phòng
@@ -24,22 +25,32 @@ export class Sound {
     }
     this.hall = new ConvolverNode(c, { buffer: ir });
     this.hall.connect(new GainNode(c, { gain: 0.5 })).connect(this.master);
+    // Mỗi loại tiếng một đường riêng để tắt riêng được, cả phần vang của nó.
+    this.bus = {};
+    for (const k of Object.keys(this.on)) {
+      const b = this.bus[k] = { dry: new GainNode(c, { gain: Number(this.on[k]) }), wet: new GainNode(c, { gain: Number(this.on[k]) }) };
+      b.dry.connect(this.master);
+      b.wet.connect(this.hall);
+    }
     this.white = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const w = this.white.getChannelData(0);
     for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     this.ambience();
   }
-  mute() {
-    this.off = !this.off;
-    this.master?.gain.setTargetAtTime(this.off ? 0 : 0.9, this.ctx.currentTime, 0.05);
-    return this.off;
+  // kind: music (nhạc nền), fx (tiếng động), voice (giọng đối thủ). Nhớ lựa chọn cho lần sau.
+  flip(kind) {
+    const on = this.on[kind] = !this.on[kind];
+    const b = this.bus?.[kind];
+    if (b) for (const g of [b.dry, b.wet]) g.gain.setTargetAtTime(Number(on), this.ctx.currentTime, 0.05);
+    try { localStorage.setItem('covua-sound', JSON.stringify(this.on)); } catch { /* như trên */ }
+    return on;
   }
 
-  out(g, wet) {
-    g.connect(this.master);
-    if (wet) g.connect(new GainNode(this.ctx, { gain: wet })).connect(this.hall);
+  out(g, wet, bus = this.bus.fx) {
+    g.connect(bus.dry);
+    if (wet) g.connect(new GainNode(this.ctx, { gain: wet })).connect(bus.wet);
   }
-  tone(freq, dur, vol, { type = 'sine', at = 0, to = 1, attack = 0.002, wet = 0.15, cut = 0 } = {}) {
+  tone(freq, dur, vol, { type = 'sine', at = 0, to = 1, attack = 0.002, wet = 0.15, cut = 0, bus } = {}) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + at;
     const o = new OscillatorNode(this.ctx, { type, frequency: freq });
@@ -50,7 +61,7 @@ export class Sound {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     if (cut) o.connect(new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: cut })).connect(g);
     else o.connect(g);
-    this.out(g, wet);
+    this.out(g, wet, bus);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -138,39 +149,36 @@ export class Sound {
   chat() { this.tone(740, 0.09, 0.2, { type: 'triangle', wet: 0.2 }); this.tone(1110, 0.16, 0.18, { type: 'triangle', at: 0.08, wet: 0.35 }); }
   ui() { this.noise(0.02, 0.2, 3000, { q: 3, wet: 0.05 }); this.tone(620, 0.05, 0.12, { type: 'triangle', to: 1.3, wet: 0.1 }); }
 
-  // Nền: dây trầm rung nhẹ, lâu lâu một nốt đàn rơi vào khoảng lặng.
+  // Nền: hợp âm trầm, êm, lâu lâu một nốt đàn rơi vào khoảng lặng.
   ambience() {
     const c = this.ctx;
-    const bed = new GainNode(c, { gain: 0.05 });
-    const f = this.bed = new BiquadFilterNode(c, { type: 'lowpass', frequency: 320, Q: 1.5 });
+    const f = this.bed = new BiquadFilterNode(c, { type: 'lowpass', frequency: 420, Q: 0.5 });
+    const bed = new GainNode(c, { gain: 0.04 });
     const lfo = new OscillatorNode(c, { frequency: 0.06 });
-    lfo.connect(new GainNode(c, { gain: 120 })).connect(f.frequency);
+    lfo.connect(new GainNode(c, { gain: 70 })).connect(f.frequency);
     lfo.start();
-    for (const [n, d] of [[38, -5], [38, 6], [45, 3], [53, -4]]) {
-      const o = new OscillatorNode(c, { type: 'sawtooth', frequency: note(n), detune: d });
-      o.connect(f);
+    // Nốt trầm nhất để nhỏ: loa laptop và điện thoại không kham nổi, dễ bị rung rè.
+    for (const [n, d, v] of [[38, 0, 0.22], [50, -4, 0.45], [50, 4, 0.45], [57, 2, 0.8], [65, -3, 0.6]]) {
+      const o = new OscillatorNode(c, { type: 'triangle', frequency: note(n), detune: d });
+      o.connect(new GainNode(c, { gain: v })).connect(f);
       o.start();
     }
     f.connect(bed);
-    this.out(bed, 0.8);
-    const rain = new AudioBufferSourceNode(c, { buffer: this.white, loop: true });
-    const g = new GainNode(c, { gain: 0.006 });
-    rain.connect(new BiquadFilterNode(c, { type: 'highpass', frequency: 2600 })).connect(g);
-    this.out(g, 0);
-    rain.start();
+    this.out(bed, 0.8, this.bus.music);
     const scale = [62, 65, 67, 69, 72, 74, 77];
+    const bus = this.bus.music;
     let k = 3;
     const pluck = () => {
       if (c.state === 'running') {
         k = Math.max(0, Math.min(scale.length - 1, k + Math.round(rnd(-2, 2))));
         const n = scale[k];
-        this.tone(note(n), 2.6, 0.05, { type: 'triangle', wet: 1, attack: 0.008 });
-        if (Math.random() < 0.35) this.tone(note(n - 12), 3, 0.05, { wet: 1, attack: 0.02, at: 0.4 });
+        this.tone(note(n), 2.6, 0.05, { type: 'triangle', wet: 1, attack: 0.008, bus });
+        if (Math.random() < 0.35) this.tone(note(n - 12), 3, 0.05, { wet: 1, attack: 0.02, at: 0.4, bus });
       }
       setTimeout(pluck, rnd(1800, 5200));
     };
     setTimeout(pluck, 1500);
   }
-  // 0..1: càng gấp thì tiếng nền càng gắt.
-  tension(x) { this.bed?.frequency.setTargetAtTime(320 + x * 900, this.ctx.currentTime, 0.6); }
+  // 0..1: càng gấp thì tiếng nền càng sáng lên một chút. Hết ván nhớ gọi lại với 0.
+  tension(x) { this.bed?.frequency.setTargetAtTime(420 + x * 200, this.ctx.currentTime, 0.6); }
 }

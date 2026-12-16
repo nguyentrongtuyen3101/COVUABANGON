@@ -19,9 +19,15 @@
   <div class="side" id="rival"><p><b class="who"></b><span class="does"></span></p><span id="ear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 10.5v1a7 7 0 0 0 5.8 6.9V22h2.4v-3.6A7 7 0 0 0 19 11.5v-1h-2.4v1a4.6 4.6 0 0 1-9.2 0v-1z"/></svg></span><time></time><div class="bar"><i></i><u></u></div></div>
 </header>
 <div id="corner">
+  <button id="audio" class="small plain" aria-expanded="false" aria-label="Cài đặt âm thanh" title="Âm thanh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9zm12.5-.8v7.6a4.6 4.6 0 0 0 0-7.6zm0-4.4v2.3a6.6 6.6 0 0 1 0 11.8v2.3a8.8 8.8 0 0 0 0-16.4z"/></svg></button>
   <button id="talk" class="small plain" aria-expanded="false" hidden>Nhắn tin<kbd>T</kbd></button>
   <button id="mic" class="small plain" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 10.5v1a7 7 0 0 0 5.8 6.9V22h2.4v-3.6A7 7 0 0 0 19 11.5v-1h-2.4v1a4.6 4.6 0 0 1-9.2 0v-1z"/></svg><span>Bật mic</span><kbd>V</kbd><i></i></button>
   <button id="resign" class="small plain" hidden>Xin thua</button>
+</div>
+<div id="sounds" hidden>
+  <label><input type="checkbox" data-k="music"><span>Nhạc nền</span><kbd>N</kbd></label>
+  <label><input type="checkbox" data-k="fx"><span>Tiếng động</span><kbd>M</kbd></label>
+  <label><input type="checkbox" data-k="voice"><span>Giọng đối thủ</span></label>
 </div>
 <p id="bubble" class="bubble" role="status"></p>
 <p id="mine" class="bubble"></p>
@@ -61,7 +67,8 @@
         <dt>Chuột trái</dt><dd>Giữ rồi kéo để nâng hoặc hạ tay. Con lăn cũng được.</dd>
         <dt>Chuột phải</dt><dd>Giữ rồi kéo để nghiêng cổ tay. Z dựng thẳng lại.</dd>
         <dt>Enter</dt><dd>Vươn tay bấm đồng hồ. Tự đưa tay ra nhấn nút cũng được.</dd>
-        <dt>C, R, M</dt><dd>Đổi góc nhìn, xếp lại quân bị xô lệch, tắt tiếng.</dd>
+        <dt>C, R</dt><dd>Đổi góc nhìn, xếp lại quân bị xô lệch.</dd>
+        <dt>N, M</dt><dd>Tắt nhạc nền, tắt tiếng động. Nút loa ở góc phải cũng có.</dd>
         <dt>T, V</dt><dd>Nhắn tin, bật hoặc tắt mic khi chơi với bạn.</dd>
         <dt>Ăn quân</dt><dd>Gắp hoặc gạt quân đối thủ ra trước, rồi đặt quân mình vào.</dd>
       </dl>

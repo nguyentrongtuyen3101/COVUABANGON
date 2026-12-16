@@ -47,6 +47,18 @@ canvas { touch-action: none; position: fixed; inset: 0; width: 100%; height: 100
 #corner { position: fixed; z-index: 2; right: var(--r); top: calc(var(--t) + 92px); display: flex; gap: 8px; pointer-events: none; }
 #corner button { pointer-events: auto; white-space: nowrap; }
 #corner svg { width: 18px; height: 18px; margin-right: 8px; fill: currentColor; vertical-align: -3px; }
+#corner #audio { padding: 2px 13px; }
+#corner #audio svg { width: 22px; height: 22px; margin: 0; vertical-align: -5px; }
+body:has(#lobby:not([hidden])) #corner { top: var(--t); }
+#sounds { position: fixed; z-index: 3; width: 250px; padding: 8px; background: #1a0d28f7; animation: rise .15s both; }
+#sounds label { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 10px; font-weight: 700; font-size: 19px; cursor: pointer; }
+#sounds label:hover { background: #ffffff14; }
+#sounds span { flex: 1; }
+#sounds input { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 26px; margin: 0; background: #ffffff2b; cursor: pointer; transition: background .15s; }
+#sounds input::before { content: ''; display: block; width: 18px; height: 18px; margin: 4px; background: var(--paper); transition: translate .15s; }
+#sounds input:checked { background: var(--teal); }
+#sounds input:checked::before { translate: 20px 0; background: #10202c; }
+#sounds input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 #mic i { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 4px; background: #24102c; transform-origin: left; transform: scaleX(var(--v, 0)); }
 #mic[aria-pressed=true] { --bg: var(--teal); color: #10202c; }
 #talk.new { --bg: var(--hot); color: #24102c; }
@@ -119,7 +131,7 @@ h2 { font-size: 56px; }
 #error { margin: 12px 0 0; color: #ff8fae; font-weight: 700; }
 .row { display: flex; flex-wrap: wrap; gap: 14px; }
 form { display: flex; gap: 10px; flex: 1 1 240px; }
-input:not([type=radio]) { flex: 1; width: 100px; min-height: 54px; padding: 4px 16px; border: 0; border-bottom: 3px solid var(--amber); border-radius: 0; background: #05030b99; color: var(--paper); font: 700 20px var(--body); user-select: text; -webkit-user-select: text; }
+input:not([type=radio], [type=checkbox]) { flex: 1; width: 100px; min-height: 54px; padding: 4px 16px; border: 0; border-bottom: 3px solid var(--amber); border-radius: 0; background: #05030b99; color: var(--paper); font: 700 20px var(--body); user-select: text; -webkit-user-select: text; }
 input::placeholder { color: #f7e9cfa6; }
 #code { text-transform: uppercase; }
 #code::placeholder { text-transform: none; font-weight: 500; }
@@ -180,7 +192,11 @@ dd { margin: 0; }
   .touch #hud { gap: 18px; }
   .touch .key { width: 76px; }
   .touch #tools { flex-direction: row; flex-wrap: wrap; right: 120px; top: calc(var(--t) + 78px); }
-  .touch #corner { top: calc(var(--t) + 78px); flex-direction: column; align-items: flex-end; }
+  .touch #corner { top: calc(var(--t) + 78px); display: grid; grid-template-columns: auto auto; justify-content: end; }
+  .touch #corner :is(#talk, #mic) { grid-column: 1 / -1; justify-self: end; }
+  .touch #corner #audio { order: 1; }
+  .touch #corner #resign { order: 2; }
+  .touch #corner #audio:has(~ #resign[hidden]) { grid-column: 1 / -1; justify-self: end; }
   .touch #note { top: calc(var(--t) + 236px); max-width: calc(100vw - 32px); }
   .touch #lift { height: 240px; }
   .touch #mine { bottom: calc(var(--b) + 100px); }

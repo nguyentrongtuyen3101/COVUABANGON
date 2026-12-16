@@ -105,7 +105,7 @@ export class Voice {
     if (!this.bus) {
       this.bus = new BiquadFilterNode(c, { type: 'lowpass', frequency: 7200 });
       this.ear = new AnalyserNode(c, { fftSize: 1024 });
-      this.bus.connect(new GainNode(c, { gain: 1.5 })).connect(this.ear).connect(this.sound.master);
+      this.bus.connect(new GainNode(c, { gain: 1.5 })).connect(this.ear).connect(this.sound.bus.voice.dry);
       this.wave = new Float32Array(1024);
     }
     const now = c.currentTime;

@@ -102,6 +102,7 @@ function load(history, seat) {
   hold = null;
   pressed = early = slapping = false;
   over = null;
+  sound.tension(0);
   sent.clear();
   for (const c of ['w', 'b']) feel(c, {}, 0);
 }
@@ -120,6 +121,7 @@ function solo() {
 function finish(result) {
   over = result;
   hold = null;
+  sound.tension(0);
   clock.stop(now());
   sim.live = false;
   const { winner, reason } = result;
@@ -458,7 +460,31 @@ $('press').onclick = () => { slap(); if (!isTouch()) grab(); };
 
 // --- Điều khiển tay ---
 canvas.addEventListener('mousedown', () => { if (met() && document.pointerLockElement !== canvas) grab(); });
+// --- Cài đặt âm thanh ---
+const SOUNDS = { music: 'nhạc nền', fx: 'tiếng động', voice: 'giọng đối thủ' };
+const switches = [...document.querySelectorAll('#sounds input')];
+function flipSound(k) {
+  const on = sound.flip(k);
+  switches.forEach((i) => { i.checked = sound.on[i.dataset.k]; });
+  return on;
+}
+switches.forEach((i) => { i.checked = sound.on[i.dataset.k]; i.onchange = () => { flipSound(i.dataset.k); if (met()) i.blur(); }; }); // nhả ra để phím lại điều khiển tay
+function openSounds(open) {
+  $('sounds').hidden = !open;
+  $('audio').setAttribute('aria-expanded', open);
+  if (!open) return;
+  const r = $('corner').getBoundingClientRect();
+  $('sounds').style.top = `${r.bottom + 8}px`;
+  $('sounds').style.right = `${innerWidth - r.right}px`;
+}
+$('audio').onclick = () => openSounds($('sounds').hidden);
+addEventListener('resize', () => openSounds(false));
+addEventListener('pointerdown', (e) => { if (!e.target.closest('#sounds, #audio')) openSounds(false); }, true);
+
 addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') openSounds(false);
+  const k = { KeyN: 'music', KeyM: 'fx' }[e.code];
+  if (k && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.tagName === 'INPUT' && e.target.type === 'text')) say(`Đã ${flipSound(k) ? 'bật' : 'tắt'} ${SOUNDS[k]}`, 1.2);
   if (mode === 'online' && met() && e.target.tagName !== 'INPUT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (e.code === 'KeyT') { e.preventDefault(); return openChat(true); } // chặn để chữ t không lọt vào ô nhập
     if (e.code === 'KeyV') return void flipMic();
@@ -476,7 +502,6 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyZ') Object.assign(sim.hand, { pitch: 0, roll: 0 });
   if (e.code === 'KeyC') turnView();
-  if (e.code === 'KeyM') say(sound.mute() ? 'Đã tắt tiếng' : 'Đã bật tiếng', 1.2);
   if (e.code === 'KeyR' && myTurn()) { sim.arrange(); sound.whoosh(); }
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) sim.hand.press(KEYS[e.code], false); });

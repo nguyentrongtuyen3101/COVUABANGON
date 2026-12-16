@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0913">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffb547' d='M10 28h12v-4h-2l-2-11a5 5 0 1 0-4 0l-2 11h-2z'/%3E%3C/svg%3E">
+<title>Cờ vua ba ngón</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<!-- Mép cọ rách cho các mảng màu phẳng của giao diện -->
+<svg width="0" height="0" aria-hidden="true"><filter id="dry" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".012 .16" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<canvas id="stage"></canvas>
+<div id="curtain"><b>Cờ vua ba ngón</b><span>Đang dọn bàn…</span></div>
+
+<header id="hud" hidden>
+  <div class="side" id="me"><p><b class="who"></b><span class="does"></span></p><time></time><div class="bar"><i></i><u></u></div></div>
+  <div class="side" id="rival"><p><b class="who"></b><span class="does"></span></p><span id="ear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 10.5v1a7 7 0 0 0 5.8 6.9V22h2.4v-3.6A7 7 0 0 0 19 11.5v-1h-2.4v1a4.6 4.6 0 0 1-9.2 0v-1z"/></svg></span><time></time><div class="bar"><i></i><u></u></div></div>
+</header>
+<div id="corner">
+  <button id="talk" class="small plain" aria-expanded="false" hidden>Nhắn tin<kbd>T</kbd></button>
+  <button id="mic" class="small plain" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 10.5v1a7 7 0 0 0 5.8 6.9V22h2.4v-3.6A7 7 0 0 0 19 11.5v-1h-2.4v1a4.6 4.6 0 0 1-9.2 0v-1z"/></svg><span>Bật mic</span><kbd>V</kbd><i></i></button>
+  <button id="resign" class="small plain" hidden>Xin thua</button>
+</div>
+<p id="bubble" class="bubble" role="status"></p>
+<p id="mine" class="bubble"></p>
+<form id="chat" hidden>
+  <ol id="log" aria-label="Tin nhắn"></ol>
+  <div><input id="line" maxlength="200" placeholder="Nhắn cho đối thủ" autocomplete="off" enterkeyhint="send" aria-label="Tin nhắn"><button class="small">Gửi</button></div>
+</form>
+<p id="note" role="status"></p>
+<p id="big" aria-hidden="true"></p>
+<button id="press" hidden>Bấm đồng hồ<kbd>Enter</kbd></button>
+<nav id="tools" hidden>
+  <button id="turnView" class="small plain">Góc nhìn</button>
+  <button id="tidy" class="small plain">Xếp lại</button>
+  <button id="tilt" class="small plain" aria-pressed="false">Nghiêng</button>
+  <button id="full" class="small plain">Toàn màn hình</button>
+</nav>
+<footer id="keys" hidden></footer>
+<div id="lift" hidden><span>Nâng</span><i></i><span>Hạ</span></div>
+<p id="hint" hidden>Bấm vào bàn cờ để điều khiển tay</p>
+
+<section id="lobby" class="panel">
+  <div class="card">
+    <h1>Cờ vua<br>ba ngón</h1>
+    <p>Tự cầm quân bằng ba ngón tay. Nghĩ lâu hay gắp trượt đều mất giờ, đi xong phải bấm đồng hồ, hết giờ là thua.</p>
+    <fieldset id="times"><legend>Thời gian mỗi người</legend></fieldset>
+    <div class="row">
+      <button id="create">Tạo phòng</button>
+      <form id="join"><input id="code" maxlength="6" placeholder="Mã phòng" autocomplete="off" aria-label="Mã phòng"><button class="plain">Vào</button></form>
+    </div>
+    <button id="solo" class="plain">Tập một mình, cầm cả hai bên</button>
+    <p id="error" role="alert"></p>
+    <details>
+      <summary>Cách điều khiển</summary>
+      <dl class="mouse">
+        <dt>D, F, Cách</dt><dd>Giữ để co ngón giữa, ngón trỏ, ngón cái. Thả ra là duỗi.</dd>
+        <dt>Di chuột</dt><dd>Đưa bàn tay qua lại trên bàn cờ.</dd>
+        <dt>Chuột trái</dt><dd>Giữ rồi kéo để nâng hoặc hạ tay. Con lăn cũng được.</dd>
+        <dt>Chuột phải</dt><dd>Giữ rồi kéo để nghiêng cổ tay. Z dựng thẳng lại.</dd>
+        <dt>Enter</dt><dd>Vươn tay bấm đồng hồ. Tự đưa tay ra nhấn nút cũng được.</dd>
+        <dt>C, R, M</dt><dd>Đổi góc nhìn, xếp lại quân bị xô lệch, tắt tiếng.</dd>
+        <dt>T, V</dt><dd>Nhắn tin, bật hoặc tắt mic khi chơi với bạn.</dd>
+        <dt>Ăn quân</dt><dd>Gắp hoặc gạt quân đối thủ ra trước, rồi đặt quân mình vào.</dd>
+      </dl>
+      <dl class="finger">
+        <dt>3 nút ngón tay</dt><dd>Chạm để kẹp, chạm lại để thả. Vuốt ngang cả ba nút để kẹp hoặc thả cùng lúc.</dd>
+        <dt>Kéo trên bàn</dt><dd>Đưa bàn tay đi. Kéo chậm để căn cho chuẩn.</dd>
+        <dt>Thanh bên phải</dt><dd>Kéo lên để nâng tay, kéo xuống để hạ.</dd>
+        <dt>Bấm đồng hồ</dt><dd>Chạm nút hiện ra sau khi đặt quân, hoặc tự đưa tay ra nhấn.</dd>
+        <dt>Ăn quân</dt><dd>Gắp hoặc gạt quân đối thủ ra trước, rồi đặt quân mình vào.</dd>
+        <dt>Mẹo</dt><dd>Xoay ngang điện thoại cho dễ nhìn.</dd>
+      </dl>
+    </details>
+  </div>
+</section>
+
+<section id="wait" class="panel" hidden>
+  <div class="card">
+    <h2>Chờ đối thủ</h2>
+    <p>Gửi link này cho bạn chơi. Mở link là vào thẳng phòng <b id="room"></b>.</p>
+    <div class="row"><input id="link" readonly aria-label="Link phòng"><button id="copy">Chép</button></div>
+    <p id="lanNote" class="dim"></p>
+  </div>
+</section>
+
+<section id="promo" class="panel" hidden>
+  <div class="card">
+    <h2>Phong cấp thành</h2>
+    <div class="row" id="choices"></div>
+  </div>
+</section>
+
+<section id="end" class="panel" hidden>
+  <div class="card">
+    <h2 id="result"></h2>
+    <p id="reason"></p>
+    <div class="row"><button id="again">Đấu lại</button><button id="leave" class="plain">Về sảnh</button></div>
+  </div>
+</section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

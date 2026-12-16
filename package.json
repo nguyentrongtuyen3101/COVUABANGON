@@ -1,0 +1,21 @@
+{
+  "name": "game-co-vua",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "vite build --logLevel warn && node server/index.js",
+    "test": "node test/server.mjs && node test/bot.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@fontsource/alegreya-sans": "5.3.1",
+    "@fontsource/big-shoulders-display": "5.3.1",
+    "chess.js": "1.4.0",
+    "three": "0.187.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "vite": "8.4.4"
+  }
+}
